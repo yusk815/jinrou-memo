@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>人狼メモアプリ - ゲーム画面</title>
+<style>
+    body {
+        font-family: sans-serif;
+        margin: 0;
+        background: #eef6ff; /* ほぼ白に近い淡い青 */
+    }
+
+    header {
+        background: #4a90e2;
+        color: white;
+        padding: 15px;
+        font-size: 20px;
+    }
+
+    /* パネル（ドラッグ可能） */
+    .panel {
+        background: white;
+        padding: 15px;
+        margin: 15px;
+        border-radius: 10px;
+        box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+
+    .panel-header {
+        font-weight: bold;
+        margin-bottom: 10px;
+        cursor: move;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .handle {
+        cursor: grab;
+        font-size: 20px;
+        user-select: none;
+    }
+
+    /* プレイヤー一覧（縦2列） */
+    .player-grid {
+    display: grid;
+        grid-template-columns: 220px 220px; /* ← ここだけ修正 */
+        gap: 5px 10px;                      /* ← 間の余白も少し狭く */
+    }
+
+    .player-box {
+        background: #fff;
+        padding: 10px;
+        border-radius: 8px;
+        box-shadow: 0 0 5px rgba(0,0,0,0.1);
+        width: 200px;
+    }
+
+    .player-box input {
+        width: 120px;
+    }
+
+    .memo-area {
+        margin-top: 8px;
+    }
+
+    .memo-area textarea {
+        width: 100%;
+        height: 60px;
+    }
+    .player-box button {
+    border-radius: 8px;
+    padding: 3px 7px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+
+    .add-btn {
+        padding: 6px 12px;
+        background: #4a90e2;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        margin-bottom: 10px;
+    }
+
+    .add-btn:hover {
+        background: #357ac9;
+    }
+
+    .role-row {
+        display: flex;
+        align-items: center;
+        margin-bottom: 10px;
+        gap: 10px;
+        overflow-x: auto;
+        padding-bottom: 10px;
+        position: relative;
+        z-index: 1;
+    }
+
+    /* 左端のプレイヤー名 select を固定 */
+    .role-row select:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 50;
+        background: white;
+        box-shadow: 3px 0 6px rgba(0,0,0,0.15);
+    }
+
+    .day-block {
+        display: flex;
+        flex-direction: column;
+        margin-right: 15px;
+        flex-shrink: 0;
+        position: relative;
+        z-index: 1;
+    }
+
+    select {
+        width: 120px;
+        padding: 5px;
+        font-size: 12px;
+        background: #fff;
+        border-radius: 6px;
+        border: 2px solid #ccc;
+        cursor: pointer;
+    }
+
+    select option {
+        white-space: normal;
+    }
+.day-row {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 6px;
+}
+
+.day-label {
+    width: 60px;
+    font-weight: bold;
+}
+
+.day-header-cell {
+    width: 100px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.day-row select {
+    width: 100px;
+}
+
+.result-black {
+    background: #000;
+    color: #fff;
+}
+
+.player-box input {
+    width: 200px;
+    height: 40px;
+    font-size: 16px;
+    padding: 6px 10px;
+    box-sizing: border-box;
+    border-radius: 10px;  /* ← 柔らかめの角丸 */
+}
+
+/* 投票欄の外枠（メモ欄と同じサイズ感） */
+.vote-area {
+    width: 260px;   /* ← ここを広げるのが最重要 */
+    margin-top: 8px;
+    padding: 8px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 0 5px rgba(0,0,0,0.1);
+}
+
+/* 投票欄の中身を2列×3段にする */
+.vote-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr; /* 2列 */
+    column-gap: 12px;               /* 列の間隔を広げる */
+}
+
+/* 1日分の行（①＋プルダウン2つ） */
+.vote-row {
+    display: flex;
+    gap: 6px;
+}
+
+
+/* 日付（①〜⑥）だけ少し大きくして見出しにする */
+.vote-day {
+    font-size: 16px;      /* ←数字だけ大きく */
+    font-weight: bold;
+    width: 20px;          /* 小さめの固定幅で揃える */
+    text-align: center;
+}
+
+/* 投票先プルダウン（小さめ） */
+.vote-target {
+    width: 100px;   /* 少し広げる */
+    padding: 3px;
+    font-size: 12px;
+}
+
+/* 投票順プルダウン（さらに小さめ） */
+.vote-order {
+    width: 90px;    /* 広げる */
+    padding: 3px;
+    font-size: 12px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+}
+
+/* 投票先ボタン（＋メモと同じ雰囲気） */
+.vote-btn {
+    padding: 6px 10px;
+    background: #f0f6ff;      /* 青背景と馴染む淡い青 */
+    border: 1px solid #c5d9f2; /* 優しい枠線 */
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+
+
+
+
+</style>
+</head>
+<body>
+
+<header>ゲーム画面</header>
+
+<div id="panelContainer">
+
+    <!-- プレイヤー一覧 -->
+<div class="panel" draggable="true">
+    <div class="panel-header" onclick="togglePanel(this)">
+        <span class="handle">≡</span>プレイヤー一覧
+    </div>
+
+    <div class="panel-content">
+        <button class="add-btn" onclick="addPlayer()">＋ プレイヤー追加</button>
+        <div class="player-grid" id="playerGrid"></div>
+    </div>
+</div>
+
+
+    <!-- 占い師 -->
+<div class="panel" draggable="true">
+    <div class="panel-header" onclick="togglePanel(this)">
+        <span class="handle">≡</span>占い師結果
+    </div>
+
+    <div class="panel-content">
+        <button class="add-btn" onclick="addRole('uranai')">＋ 占い師を追加</button>
+        <div id="uranaiArea"></div>
+    </div>
+</div>
+
+
+    <!-- 霊能者 -->
+<div class="panel" draggable="true">
+    <div class="panel-header" onclick="togglePanel(this)">
+        <span class="handle">≡</span>霊能結果
+    </div>
+
+    <div class="panel-content">
+        <button class="add-btn" onclick="addRole('reino')">＋ 霊能者を追加</button>
+        <div id="reinoArea"></div>
+    </div>
+</div>
+
+
+    <!-- 騎士 -->
+<div class="panel" draggable="true">
+    <div class="panel-header" onclick="togglePanel(this)">
+        <span class="handle">≡</span>騎士結果
+    </div>
+
+    <div class="panel-content">
+        <button class="add-btn" onclick="addRole('knight')">＋ 騎士を追加</button>
+        <div id="knightArea"></div>
+    </div>
+</div>
+
+
+    <!-- 死亡者 -->
+<div class="panel" draggable="true">
+    <div class="panel-header" onclick="togglePanel(this)">
+        <span class="handle">≡</span>死亡者（吊り）
+    </div>
+
+    <div class="panel-content">
+        <div id="deadArea"></div>
+    </div>
+</div>
+
+
+    <!-- 襲撃者 -->
+<div class="panel" draggable="true">
+    <div class="panel-header" onclick="togglePanel(this)">
+        <span class="handle">≡</span>襲撃者
+    </div>
+
+    <div class="panel-content">
+        <div id="attackArea"></div>
+    </div>
+</div>
+
+
+</div>
+
+<script>
+/* -------------------------
+   プレイヤー一覧（縦2列）
+------------------------- */
+
+
+//保存処理（ここから）
+
+function saveState() {
+    const state = {
+        players: players,
+        uranai: document.getElementById("uranaiArea").innerHTML,
+        reino: document.getElementById("reinoArea").innerHTML,
+        knight: document.getElementById("knightArea").innerHTML,
+        dead: document.getElementById("deadArea").innerHTML,
+        attack: document.getElementById("attackArea").innerHTML,
+        panelState: getPanelState()
+    };
+
+    localStorage.setItem("jinroState", JSON.stringify(state));
+}
+
+//保存処理（ここまで）
+
+//復元処理（ここから）
+function loadState() {
+    const data = localStorage.getItem("jinroState");
+    if (!data) return; // 保存データなし
+
+    const state = JSON.parse(data);
+
+    // プレイヤー一覧
+    if (state.players) {
+        players = state.players;
+        renderPlayers();
+    }
+
+    // 占い師・霊能・騎士・吊り・襲撃の HTML を復元
+    if (state.uranai) document.getElementById("uranaiArea").innerHTML = state.uranai;
+    if (state.reino) document.getElementById("reinoArea").innerHTML = state.reino;
+    if (state.knight) document.getElementById("knightArea").innerHTML = state.knight;
+    if (state.dead) document.getElementById("deadArea").innerHTML = state.dead;
+    if (state.attack) document.getElementById("attackArea").innerHTML = state.attack;
+
+    // パネル開閉状態
+    if (state.panelState) restorePanelState(state.panelState);
+
+    // ★ 復元した select にイベントを付け直す（重要）
+    rebindSelectEvents();
+}
+//復元処理（ここまで）
+
+//復元後に select にイベントを付け直す（必須）（ここから）
+function rebindSelectEvents() {
+    document.querySelectorAll("select").forEach(sel => {
+        sel.addEventListener("change", saveState);
+
+        // 黒のときの色付けも復元
+        if (sel.dataset.type === "result") {
+            if (sel.value === "black") {
+                sel.classList.add("result-black");
+            }
+            sel.addEventListener("change", () => {
+                sel.classList.remove("result-black");
+                if (sel.value === "black") {
+                    sel.classList.add("result-black");
+                }
+            });
+        }
+    });
+}
+//復元後に select にイベントを付け直す（必須）（ここまで）
+
+
+//パネル開閉状態の復元（ここから）
+function restorePanelState(state) {
+    document.querySelectorAll(".panel").forEach((panel, i) => {
+        const content = panel.querySelector(".panel-content");
+        content.style.display = state[i] ? "block" : "none";
+    });
+}
+//パネル開閉状態の復元（ここまで）
+
+
+
+//ページ読み込み時に loadState() を呼ぶ
+window.addEventListener("load", loadState);
+
+
+
+
+
+
+
+const playerGrid = document.getElementById("playerGrid");
+let players = [];
+
+function renderPlayers() {
+    playerGrid.innerHTML = "";
+
+    players.forEach((name, i) => {
+        const box = document.createElement("div");
+        box.className = "player-box";
+
+        box.innerHTML = `
+            <div>
+                ${i+1}.
+                <input type="text" value="${name}" class="player-input">
+                <button class="memo-btn" onclick="toggleMemo(this)">＋メモ</button>
+                <button class="vote-btn" onclick="toggleVote(this)">投票先</button>
+            </div>
+
+            <div class="memo-area" style="display:none;">
+                <textarea placeholder="議論メモ"></textarea>
+            </div>
+
+            <div class="vote-area" style="display:none;">
+                <div class="vote-grid">
+                    ${[1,2,3,4,5,6].map(day => `
+                        <div class="vote-row">
+                            <span class="vote-day">${day}</span>
+
+                            <select class="vote-target" data-day="${day}">
+                                <option value="">未選択</option>
+                                ${players.map(p => `<option value="${p}">${p}</option>`).join("")}
+                            </select>
+
+                            <select class="vote-order" data-day="${day}">
+                                <option value="">未選択</option>
+                                ${Array.from({length: players.length}, (_, idx) =>
+                                    `<option value="${idx+1}">${idx+1}番目</option>`
+                                ).join("")}
+                            </select>
+                        </div>
+                    `).join("")}
+                </div>
+            </div>
+        `;
+
+        playerGrid.appendChild(box);
+
+        const input = box.querySelector(".player-input");
+        input.addEventListener("input", () => {
+            updatePlayers();
+            saveState();
+        });
+    });
+
+    // Enterキー移動
+    const inputs = document.querySelectorAll(".player-input");
+    inputs.forEach((input, index) => {
+        input.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                if (inputs[index + 1]) {
+                    inputs[index + 1].focus();
+                }
+            }
+        });
+    });
+
+    // ★ 新しい DOM にイベントを付ける
+    attachVoteEvents();
+}
+
+
+
+//投票ボタン
+function toggleVote(btn) {
+    const box = btn.closest(".player-box");
+    const memoArea = box.querySelector(".memo-area");
+    const voteArea = box.querySelector(".vote-area");
+
+    // メモ欄が開いていたら閉じる
+    memoArea.style.display = "none";
+
+    // 投票欄の開閉
+    if (voteArea.style.display === "none") {
+        voteArea.style.display = "block";
+    } else {
+        voteArea.style.display = "none";
+    }
+}
+
+//投票順の変更を監視するイベントを追加する
+function attachVoteEvents() {
+    const allVoteOrders = document.querySelectorAll(".vote-order");
+
+    allVoteOrders.forEach(select => {
+        select.addEventListener("change", () => {
+            updateVoteOrderOptions();
+        });
+    });
+}
+
+
+//日付ごとに「使われた順番」を集計する
+function updateVoteOrderOptions() {
+    const usedOrdersByDay = {};
+
+    const allVoteOrders = document.querySelectorAll(".vote-order");
+
+    allVoteOrders.forEach(select => {
+        const day = select.dataset.day;
+        const value = select.value;
+
+        if (!usedOrdersByDay[day]) {
+            usedOrdersByDay[day] = new Set();
+        }
+
+        if (value !== "") {
+            usedOrdersByDay[day].add(value);
+        }
+    });
+
+    applyVoteOrderRestrictions(usedOrdersByDay);
+}
+
+//使われた番号を他プレイヤーのプルダウンから消す
+function applyVoteOrderRestrictions(usedOrdersByDay) {
+    const allVoteOrders = document.querySelectorAll(".vote-order");
+    const playersCount = players.length;
+
+    allVoteOrders.forEach(select => {
+        const day = select.dataset.day;
+        const currentValue = select.value;
+        const used = usedOrdersByDay[day] || new Set();
+
+        let html = `<option value="">未選択</option>`;
+
+        for (let i = 1; i <= playersCount; i++) {
+            const str = String(i);
+
+            // 自分が選んだ番号は残す
+            if (used.has(str) && currentValue !== str) continue;
+
+            html += `<option value="${i}">${i}番目</option>`;
+        }
+
+        select.innerHTML = html;
+
+        // 自分の選択を維持
+        if (currentValue !== "" && !used.has(currentValue)) {
+            select.value = currentValue;
+        }
+    });
+}
+
+
+
+function toggleMemo(btn) {
+    const memo = btn.parentElement.nextElementSibling;
+    memo.style.display = memo.style.display === "none" ? "block" : "none";
+}
+
+function updatePlayers() {
+    const inputs = document.querySelectorAll(".player-box input");
+    players = [];
+    inputs.forEach((input, index) => {
+        players.push(input.value || `プレイヤー${index + 1}`);
+    });
+}
+
+function addPlayer() {
+    players.push(`プレイヤー${players.length + 1}`);
+    renderPlayers();
+    refreshAllSelects();
+}
+
+
+/* 初期プレイヤー13人（空欄） */
+for (let i = 1; i <= 13; i++) players.push("");
+renderPlayers();
+attachVoteEvents();
+
+/* -------------------------
+   プルダウン生成
+------------------------- */
+function createPlayerSelect() {
+    const sel = document.createElement("select");
+
+    // ★ デフォルトの「選択」
+    const defaultOp = document.createElement("option");
+    defaultOp.value = "";
+    defaultOp.textContent = "選択";
+    sel.appendChild(defaultOp);
+
+    players.forEach((name) => {
+        if (name.trim() === "") return; // 空欄プレイヤーは追加しない
+        const op = document.createElement("option");
+        op.value = name;
+        op.textContent = name;
+        sel.appendChild(op);
+    });
+
+    return sel;
+}
+
+
+function togglePanel(header) {
+    const content = header.nextElementSibling;
+    content.style.display =
+        content.style.display === "none" ? "block" : "none";
+}
+
+
+
+function createAttackAndDead() {
+    const deadArea = document.getElementById("deadArea");
+    const attackArea = document.getElementById("attackArea");
+    const days = 7;
+
+    /* ===== 吊り ===== */
+
+    // 日付ヘッダー行
+    const deadHeader = document.createElement("div");
+    deadHeader.className = "day-row";
+
+    const deadHeaderEmpty = document.createElement("div");
+    deadHeaderEmpty.className = "day-label";
+    deadHeader.appendChild(deadHeaderEmpty);
+
+    for (let day = 1; day <= days; day++) {
+        const cell = document.createElement("div");
+        cell.className = "day-header-cell";
+        cell.textContent = `${day}日目`;
+        deadHeader.appendChild(cell);
+    }
+
+    // 吊りの選択行
+    const deadRow = document.createElement("div");
+    deadRow.className = "day-row";
+
+    const deadLabel = document.createElement("div");
+    deadLabel.className = "day-label";
+    deadLabel.textContent = "吊り";
+    deadRow.appendChild(deadLabel);
+
+    for (let day = 1; day <= days; day++) {
+        const sel = createPlayerSelect();
+        deadRow.appendChild(sel);
+    }
+
+    deadArea.appendChild(deadHeader);
+    deadArea.appendChild(deadRow);
+
+    /* ===== 襲撃 ===== */
+
+    const attackHeader = document.createElement("div");
+    attackHeader.className = "day-row";
+
+    const attackHeaderEmpty = document.createElement("div");
+    attackHeaderEmpty.className = "day-label";
+    attackHeader.appendChild(attackHeaderEmpty);
+
+    for (let day = 1; day <= days; day++) {
+        const cell = document.createElement("div");
+        cell.className = "day-header-cell";
+        cell.textContent = `${day}日目`;
+        attackHeader.appendChild(cell);
+    }
+
+    const attackRow = document.createElement("div");
+    attackRow.className = "day-row";
+
+    const attackLabel = document.createElement("div");
+    attackLabel.className = "day-label";
+    attackLabel.textContent = "襲撃";
+    attackRow.appendChild(attackLabel);
+
+    for (let day = 1; day <= days; day++) {
+        const sel = createPlayerSelect();
+        attackRow.appendChild(sel);
+    }
+
+    attackArea.appendChild(attackHeader);
+    attackArea.appendChild(attackRow);
+}
+
+/* -------------------------
+   占い師・霊能者・騎士（横1列）
+------------------------- */
+function addRole(type) {
+    const area = document.getElementById(type + "Area");
+    const row = document.createElement("div");
+    row.className = "role-row";
+
+    // 役職者本人
+    const roleSelect = createPlayerSelect();
+    roleSelect.addEventListener("change", saveState); //これが抜けていた！保存処理
+    row.appendChild(roleSelect);
+
+    for (let day = 1; day <= 7; day++) {
+        const block = document.createElement("div");
+        block.className = "day-block";
+
+        // 対象プレイヤー
+        const sel1 = createPlayerSelect();
+	sel1.addEventListener("change", saveState);
+
+        // 結果（ここは createPlayerSelect を使わない）
+        const sel2 = document.createElement("select");
+        sel2.addEventListener("change", saveState);
+	sel2.dataset.type = "result";
+
+       sel2.addEventListener("change", () => {
+       sel2.classList.remove("result-black");
+
+       if (sel2.value === "black") {
+          sel2.classList.add("result-black");
+        }
+        });
+
+
+
+        if (type === "uranai" || type === "reino") {
+            sel2.innerHTML = `
+                <option value="">不明</option>
+                <option value="white">白</option>
+                <option value="black">黒</option>
+            `;
+        } else if (type === "knight") {
+            sel2.innerHTML = `
+                <option value="">不明</option>
+                <option value="success">成功</option>
+                <option value="fail">失敗</option>
+            `;
+        }
+
+        block.appendChild(document.createTextNode(`${day}日目`));
+        block.appendChild(sel1);
+        block.appendChild(sel2);
+
+        row.appendChild(block);
+    }
+
+    area.appendChild(row);
+}
+
+
+/* -------------------------
+   全プルダウン更新
+------------------------- */
+function refreshAllSelects() {
+    document.querySelectorAll("select").forEach(sel => {
+        // ★ 結果セレクトは書き換えない
+        if (sel.dataset.type === "result") return;
+
+        const current = sel.value;
+        sel.innerHTML = "";
+
+        // デフォルト「選択」
+        const defaultOp = document.createElement("option");
+        defaultOp.value = "";
+        defaultOp.textContent = "選択";
+        sel.appendChild(defaultOp);
+
+        players.forEach((name) => {
+            if (name.trim() === "") return;
+            const op = document.createElement("option");
+            op.value = name;
+            op.textContent = name;
+            sel.appendChild(op);
+        });
+
+        sel.value = current;
+    });
+}
+
+
+/* -------------------------
+   パネルのドラッグ＆ドロップ
+------------------------- */
+const container = document.getElementById("panelContainer");
+let dragSrcEl = null;
+
+container.addEventListener("dragstart", e => {
+    if (!e.target.classList.contains("panel")) return;
+    dragSrcEl = e.target;
+    e.dataTransfer.effectAllowed = "move";
+});
+
+container.addEventListener("dragover", e => {
+    e.preventDefault();
+});
+
+container.addEventListener("drop", e => {
+    e.preventDefault();
+    const target = e.target.closest(".panel");
+    if (target && target !== dragSrcEl) {
+        container.insertBefore(dragSrcEl, target);
+    }
+});
+
+/* 初期化 */
+createAttackAndDead();
+refreshAllSelects();
+
+</script>
+
+</body>
+</html>
